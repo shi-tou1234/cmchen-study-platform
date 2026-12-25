@@ -1457,6 +1457,7 @@ function bindEvents() {
   });
   if (elements.uiSearchInput) {
     elements.uiSearchInput.addEventListener("input", handleUiSearchInput);
+    elements.uiSearchInput.addEventListener("compositionend", handleUiSearchInput);
   }
   if (elements.clearUiSearchBtn) {
     elements.clearUiSearchBtn.addEventListener("click", clearUiSearch);
@@ -1919,7 +1920,10 @@ function handleAction(action) {
 }
 
 function handleKeyboard(event) {
+  // 计算器快捷键不应改动其他工具的状态，保留输入法和原生按钮的回车行为。
+  if (state.tool !== "calc" || event.isComposing || event.defaultPrevented) return;
   if (isEditableTarget(event.target)) return;
+  if (event.key === "Enter" && event.target.closest?.("button, a[href]")) return;
 
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
     event.preventDefault();
@@ -1927,6 +1931,7 @@ function handleKeyboard(event) {
     return;
   }
 
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
   const key = event.key;
 
   if (key === "Enter" || key === "=") {
@@ -1997,6 +2002,7 @@ function handleQuickActionClick(event) {
 }
 
 function handleUiSearchInput(event) {
+  if (event.isComposing || state.uiSearch === event.target.value) return;
   state.uiSearch = event.target.value || "";
   applyUiFilter();
 }
@@ -4781,25 +4787,30 @@ function parseCsvTable(raw) {
   let table = lines.map(split).map((cells) => cells.map((s) => s.replace(/^"(.*)"$/, "$1").replace(/""/g, '"')));
   table = table.filter((cells) => cells.some((c) => c !== ""));
   if (!table.length) return null;
-  const colCount = Math.max(...table.map((r) => r.length));
-  table = table.map((r) => {
-    const copy = r.slice();
-    while (copy.length < colCount) copy.push("");
-    return copy;
-  });
+  // 不把整列作为函数参数，也不逐行复制补齐，缺列在读取时按空值处理。
+  let colCount = 0;
+  for (const row of table) colCount = Math.max(colCount, row.length);
   const firstRowNumeric = table[0].every((c) => c === "" || Number.isFinite(Number(c)));
   const headers = firstRowNumeric ? null : table[0];
-  if (!firstRowNumeric) table = table.slice(1);
+  if (headers) while (headers.length < colCount) headers.push("");
+  const start = headers ? 1 : 0;
   const columns = [];
   for (let ci = 0; ci < colCount; ci += 1) {
-    const name = headers ? (headers[ci] || `列${ci + 1}`) : `列${ci + 1}`;
-    const cells = table.map((r) => r[ci] ?? "");
-    const values = cells.map((c) => (c === "" ? NaN : Number(c)));
-    const finiteCount = values.filter(Number.isFinite).length;
-    const numeric = finiteCount >= 1 && cells.every((c) => c === "" || Number.isFinite(Number(c)));
+    const name = headers?.[ci] || `列${ci + 1}`;
+    const values = new Array(table.length - start);
+    let hasNumber = false;
+    let hasText = false;
+    for (let ri = start; ri < table.length; ri += 1) {
+      const cell = table[ri][ci] ?? "";
+      const value = cell === "" ? NaN : Number(cell);
+      values[ri - start] = value;
+      if (Number.isFinite(value)) hasNumber = true;
+      else if (cell !== "") hasText = true;
+    }
+    const numeric = hasNumber && !hasText;
     columns.push({ index: ci, name, values, numeric, stats: numeric ? computeColumnStats(values) : null });
   }
-  return { headers, columns, rowCount: table.length };
+  return { headers, columns, rowCount: table.length - start };
 }
 
 function computeColumnStats(values) {

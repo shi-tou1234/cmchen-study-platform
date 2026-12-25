@@ -50,11 +50,11 @@
               <div class="command-search panel-card">
                 <div class="panel-head panel-head--compact">
                   <h2>快速查找</h2>
-                  <span id="uiSearchStatus" class="panel-subtitle">输入关键字筛选按钮</span>
+                  <span id="uiSearchStatus" role="status" class="panel-subtitle">输入关键字筛选按钮</span>
                 </div>
                 <div class="search-row">
                   <label class="sr-only" for="uiSearchInput">搜索按钮、模式或功能</label>
-                  <input id="uiSearchInput" class="search-input" type="search" placeholder="搜索按钮、模式或功能，例如 sin、矩阵、清空" autocomplete="off" spellcheck="false" />
+                  <input id="uiSearchInput" aria-describedby="uiSearchStatus" class="search-input" type="search" placeholder="搜索按钮、模式或功能，例如 sin、矩阵、清空" autocomplete="off" spellcheck="false" />
                   <button id="clearUiSearchBtn" class="ghost-btn ghost-btn--compact" type="button">清除</button>
                 </div>
               </div>
