@@ -13,3 +13,20 @@ test('多项式保留重根和相邻根',()=>{roots([1,-0.6,0.09],[0.3]);roots([
 test('多项式整体缩放不改变解集',()=>{for(const k of [1e-200,1,1e200])roots([k,-0.3*k,0.02*k],[0.1,0.2]);});
 test('极小正极小值不能冒充实根',()=>{for(const c of [1,1e-10,1e-14,1e-200])roots([1,0,c],[]);roots([1,0,0],[0]);});
 test('排列组合避免阶乘中间值溢出',()=>{assert.equal(calc.combinations(200,1),200);assert.equal(calc.combinations(200,199),200);assert.equal(calc.permutations(200,1),200);assert.ok(Number.isFinite(calc.combinations(100,50)));});
+
+test('长表格导入不受函数参数个数限制', () => {
+  const parsed = calc.parseCsvTable("x,y\n" + "0,123\n".repeat(150000));
+  assert.equal(parsed.rowCount, 150000);
+  assert.equal(parsed.columns[1].stats.mean, 123);
+  assert.equal(parsed.columns[0].values[149999], 0);
+});
+
+test('短行、缺失的列名与混合文本保留原有语义', () => {
+  const parsed = calc.parseCsvTable("x,y\n2,3,4\n7,,A\n9");
+  assert.deepEqual(Array.from(parsed.headers), ["x", "y", ""]);
+  assert.equal(parsed.columns[2].name, "列3");
+  assert.equal(parsed.columns[2].numeric, false);
+  assert.deepEqual(Array.from(parsed.columns[1].values), [3, NaN, NaN]);
+  assert.equal(parsed.columns[1].stats.mean, 3);
+  assert.equal(calc.parseCsvTable("0,1\n2,3").rowCount, 2);
+});
